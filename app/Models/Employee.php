@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Employee extends Model
 {
@@ -15,8 +16,22 @@ class Employee extends Model
         'email',
         'department_id',
         'joining_date',
-        'status'
+        'status',
+        'avatar_path',
     ];
+
+    protected $appends = ['avatar_url'];
+
+    /**
+     * Get the full URL to the employee's avatar.
+     */
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if ($this->avatar_path) {
+            return Storage::disk('public')->url($this->avatar_path);
+        }
+        return null;
+    }
 
     /**
      * Get the department that the employee belongs to.
@@ -40,5 +55,13 @@ class Employee extends Model
     public function leaveRequests(): HasMany
     {
         return $this->hasMany(LeaveRequest::class);
+    }
+
+    /**
+     * Get the documents for the employee.
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(EmployeeDocument::class);
     }
 }
