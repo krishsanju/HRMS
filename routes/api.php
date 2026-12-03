@@ -25,6 +25,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Employee Management
     Route::apiResource('employees', EmployeeController::class);
     Route::get('employees-paginated', [EmployeeController::class, 'index']); // Use index for paginated list
+    Route::post('/employees/{employee}/avatar', [EmployeeController::class, 'uploadAvatar']);
+    Route::post('/employees/{employee}/documents', [EmployeeController::class, 'uploadDocument']);
+    Route::delete('/employees/{employee}/documents/{document}', [EmployeeController::class, 'deleteDocument']);
 
     // Department Management
     Route::apiResource('departments', DepartmentController::class);

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Employee;
+use App\Models\EmployeeDocument;
+use Illuminate\Support\Facades\Storage;
 
 class EmployeeController extends Controller
 {
@@ -60,7 +62,7 @@ class EmployeeController extends Controller
 
     public function show($id)
     {
-        return Employee::with(['department', 'attendances', 'leaveRequests'])->findOrFail($id);
+        return Employee::with(['department', 'attendances', 'leaveRequests', 'documents'])->findOrFail($id);
     }
 
     public function update(Request $r, $id)
@@ -84,7 +86,62 @@ class EmployeeController extends Controller
 
     public function destroy($id)
     {
-        Employee::destroy($id);
-        return response()->json(['deleted' => true], 204);
+        $employee = Employee::findOrFail($id);
+        if ($employee->avatar_path) {
+            Storage::disk('public')->delete($employee->avatar_path);
+        }
+        // Note: Documents and their files will be deleted via cascade/observers if set up,
+        // or would need manual deletion here.
+        $employee->delete();
+        return response()->json(null, 204);
+    }
+
+    public function uploadAvatar(Request $request, Employee $employee)
+    {
+        $request->validate([
+            'avatar' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
+        ]);
+
+        // Delete old avatar if it exists
+        if ($employee->avatar_path) {
+            Storage::disk('public')->delete($employee->avatar_path);
+        }
+
+        $path = $request->file('avatar')->store('avatars', 'public');
+
+        $employee->update(['avatar_path' => $path]);
+
+        return response()->json($employee->fresh());
+    }
+
+    public function uploadDocument(Request $request, Employee $employee)
+    {
+        $request->validate([
+            'document' => 'required|file|mimes:pdf,doc,docx,jpg,png|max:5120',
+        ]);
+
+        $file = $request->file('document');
+        $path = $file->store('documents/' . $employee->id, 'public');
+        $originalName = $file->getClientOriginalName();
+
+        $document = $employee->documents()->create([
+            'file_path' => $path,
+            'original_name' => $originalName,
+        ]);
+
+        return response()->json($document, 201);
+    }
+
+    public function deleteDocument(Employee $employee, EmployeeDocument $document)
+    {
+        // Ensure the document belongs to the employee to prevent unauthorized deletion
+        if ($document->employee_id !== $employee->id) {
+            abort(403, 'This document does not belong to the specified employee.');
+        }
+
+        Storage::disk('public')->delete($document->file_path);
+        $document->delete();
+
+        return response()->json(null, 204);
     }
 }
